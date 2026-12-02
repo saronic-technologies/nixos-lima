@@ -1,8 +1,14 @@
-name: Sync Determinate Version
+name: Sync Flake Inputs
 
-# When a pull request (normally Dependabot's) changes the version of
-# determinate-nix-action, pin the determinate flake input to the same version
-# so the Nix that builds the image matches the Nix inside it.
+# Keeps the flake in step with pull requests that change workflow files:
+#
+# - If the determinate-nix-action version changed, the determinate flake input
+#   is pinned to the same version, so the Nix that builds the image matches
+#   the Nix inside it.
+# - On Dependabot's monthly pull request, every flake input is updated as
+#   well, so one pull request carries the whole month's dependency updates.
+#
+# The result is pushed as a commit onto the pull request's own branch.
 on:
   pull_request:
     branches:
@@ -14,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sync-determinate-${{ github.event.pull_request.number }}
+  group: sync-flake-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
@@ -24,43 +30,79 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      # To dispatch the PR checks for the pushed commit.
       actions: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.head_ref }}
+          fetch-depth: 0
 
-      - name: Compare Versions
-        id: versions
+      - name: Plan
+        id: plan
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          ACTION_VERSIONS=$(grep -ohE 'determinate-nix-action@v[0-9]+\.[0-9]+\.[0-9]+' .github/workflows/*.yml \
-            | sed 's/.*@v//' | sort -u)
+          # Actions are pinned by commit SHA; the version is the comment that
+          # follows it, which Dependabot keeps up to date.
+          ACTION_VERSIONS=$(grep -ohE 'determinate-nix-action@[0-9a-f]{40} +# v[0-9]+\.[0-9]+\.[0-9]+' .github/workflows/*.yml \
+            | sed 's/.*# v//' | sort -u)
           if [ "$(wc -l <<<"${ACTION_VERSIONS}")" -ne 1 ] || [ -z "${ACTION_VERSIONS}" ]; then
-            echo "::error::Expected one determinate-nix-action version across all workflows, found: ${ACTION_VERSIONS//$'\n'/, }"
+            echo "::error::Expected one determinate-nix-action version (a '# vX.Y.Z' comment after the pinned SHA) across all workflows, found: ${ACTION_VERSIONS//$'\n'/, }"
             exit 1
           fi
           FLAKE_VERSION=$(grep -oE 'DeterminateSystems/determinate/[0-9]+\.[0-9]+\.[0-9]+' flake.nix | sed 's#.*/##')
-          echo "action: ${ACTION_VERSIONS}, flake: ${FLAKE_VERSION}"
-          echo "action=${ACTION_VERSIONS}" >> "${GITHUB_OUTPUT}"
-          echo "flake=${FLAKE_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "determinate: action ${ACTION_VERSIONS}, flake ${FLAKE_VERSION}"
 
-      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
-        if: steps.versions.outputs.action != steps.versions.outputs.flake
+          BUMP=false
+          if [ "${ACTION_VERSIONS}" != "${FLAKE_VERSION}" ]; then
+            BUMP=true
+          fi
 
-      - name: Bump Flake Input
-        if: steps.versions.outputs.action != steps.versions.outputs.flake
+          # Update every input once per Dependabot pull request: skip if this
+          # pull request already changes flake.lock.
+          UPDATE_ALL=false
+          if [ "${PR_AUTHOR}" = "dependabot[bot]" ] && git diff --quiet origin/main...HEAD -- flake.lock; then
+            UPDATE_ALL=true
+          fi
+
+          echo "bump determinate: ${BUMP}, update all inputs: ${UPDATE_ALL}"
+          {
+            echo "version=${ACTION_VERSIONS}"
+            echo "bump=${BUMP}"
+            echo "update_all=${UPDATE_ALL}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
+        if: steps.plan.outputs.bump == 'true' || steps.plan.outputs.update_all == 'true'
+
+      - name: Update Flake
+        if: steps.plan.outputs.bump == 'true' || steps.plan.outputs.update_all == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           BRANCH: ${{ github.head_ref }}
-          VERSION: ${{ steps.versions.outputs.action }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          BUMP: ${{ steps.plan.outputs.bump }}
+          UPDATE_ALL: ${{ steps.plan.outputs.update_all }}
         run: |
-          sed -i -E "s#(DeterminateSystems/determinate/)[0-9]+\.[0-9]+\.[0-9]+#\1${VERSION}#" flake.nix
-          nix flake update determinate
+          if [ "${BUMP}" = "true" ]; then
+            sed -i -E "s#(DeterminateSystems/determinate/)[0-9]+\.[0-9]+\.[0-9]+#\1${VERSION}#" flake.nix
+          fi
+          if [ "${UPDATE_ALL}" = "true" ]; then
+            nix flake update
+            MESSAGE="chore(deps): update flake inputs"
+          else
+            nix flake update determinate
+            MESSAGE="chore(deps): bump determinate flake input to ${VERSION}"
+          fi
+
+          if git diff --quiet -- flake.nix flake.lock; then
+            echo "The flake is already up to date"
+            exit 0
+          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(deps): bump determinate flake input to ${VERSION}" -- flake.nix flake.lock
+          git commit -m "${MESSAGE}" -- flake.nix flake.lock
           git push origin "HEAD:refs/heads/${BRANCH}"
 
           # Commits pushed with GITHUB_TOKEN do not trigger workflows, so start

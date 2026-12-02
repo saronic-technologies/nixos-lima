@@ -1,8 +1,12 @@
 version: 2
 
 updates:
-  # Keeps the `uses:` versions in .github/workflows up to date.
-  # One PR for all action bumps, since every PR builds both images.
+  # Keeps the actions used by the workflows up to date. They are pinned by
+  # commit SHA; Dependabot updates the SHA and the version comment after it.
+  #
+  # All bumps are grouped into one monthly pull request. The sync workflow
+  # adds the month's flake input updates to it, so the image is built and
+  # booted once for everything.
   - package-ecosystem: github-actions
     directory: /
     schedule:
