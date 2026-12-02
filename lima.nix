@@ -68,6 +68,12 @@ let
         echo "#LIMA-END"
       } >> /etc/fstab
 
+      # Lima >= 2.2.0 expects /run/host-services to exist, owned by the Lima user.
+      # Mirrors Lima's boot script 26-host-services.sh.
+      mkdir -p /run/host-services
+      chmod 700 /run/host-services
+      chown -R "$LIMA_CIDATA_USER" /run/host-services
+
       # Run system provisioning scripts
       if [ -d "${LIMA_CIDATA_MNT}/provision.system" ]; then
         for f in "${LIMA_CIDATA_MNT}/provision.system/"*; do
@@ -173,9 +179,8 @@ in
 
     environment.systemPackages = with pkgs; [
       bash
-      sshfs
       fuse3
-      git
+      sshfs
     ];
 
     boot.kernel.sysctl = {

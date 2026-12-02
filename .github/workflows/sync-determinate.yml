@@ -1,0 +1,68 @@
+name: Sync Determinate Version
+
+# When a pull request (normally Dependabot's) changes the version of
+# determinate-nix-action, pin the determinate flake input to the same version
+# so the Nix that builds the image matches the Nix inside it.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-determinate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    # Branches from forks get a read-only token and cannot be pushed to
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # To dispatch the PR checks for the pushed commit.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+
+      - name: Compare Versions
+        id: versions
+        run: |
+          ACTION_VERSIONS=$(grep -ohE 'determinate-nix-action@v[0-9]+\.[0-9]+\.[0-9]+' .github/workflows/*.yml \
+            | sed 's/.*@v//' | sort -u)
+          if [ "$(wc -l <<<"${ACTION_VERSIONS}")" -ne 1 ] || [ -z "${ACTION_VERSIONS}" ]; then
+            echo "::error::Expected one determinate-nix-action version across all workflows, found: ${ACTION_VERSIONS//$'\n'/, }"
+            exit 1
+          fi
+          FLAKE_VERSION=$(grep -oE 'DeterminateSystems/determinate/[0-9]+\.[0-9]+\.[0-9]+' flake.nix | sed 's#.*/##')
+          echo "action: ${ACTION_VERSIONS}, flake: ${FLAKE_VERSION}"
+          echo "action=${ACTION_VERSIONS}" >> "${GITHUB_OUTPUT}"
+          echo "flake=${FLAKE_VERSION}" >> "${GITHUB_OUTPUT}"
+
+      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+        if: steps.versions.outputs.action != steps.versions.outputs.flake
+
+      - name: Bump Flake Input
+        if: steps.versions.outputs.action != steps.versions.outputs.flake
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.head_ref }}
+          VERSION: ${{ steps.versions.outputs.action }}
+        run: |
+          sed -i -E "s#(DeterminateSystems/determinate/)[0-9]+\.[0-9]+\.[0-9]+#\1${VERSION}#" flake.nix
+          nix flake update determinate
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore(deps): bump determinate flake input to ${VERSION}" -- flake.nix flake.lock
+          git push origin "HEAD:refs/heads/${BRANCH}"
+
+          # Commits pushed with GITHUB_TOKEN do not trigger workflows, so start
+          # the checks for the new commit by hand.
+          gh workflow run check.yml --ref "${BRANCH}"

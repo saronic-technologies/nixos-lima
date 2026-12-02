@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs the cheap lint checks before each commit. Enable once per clone with:
+#   git config core.hooksPath .githooks
+set -euo pipefail
+
+# The flake only has aarch64-linux outputs, so the checks run inside the VM.
+if [ "$(uname -sm)" != "Linux aarch64" ]; then
+  echo "pre-commit: skipping lint; it only runs on aarch64-linux (inside the VM)" >&2
+  exit 0
+fi
+
+exec nix run .#lint

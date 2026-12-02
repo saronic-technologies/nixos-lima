@@ -1,0 +1,15 @@
+version: 2
+
+updates:
+  # Keeps the `uses:` versions in .github/workflows up to date.
+  # One PR for all action bumps, since every PR builds both images.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: build(deps)
