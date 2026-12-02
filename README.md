@@ -112,11 +112,21 @@ The workflow relies on these repository settings:
 - **Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"** must be on.
 - If `main` has required status checks, require only the `required` check from the [PR checks workflow](.github/workflows/check.yml).
 
+## Pre-commit checks
+
+A pre-commit hook runs the cheap checks before each commit: Nix formatting, `yamllint`, `actionlint` for the workflows, and whitespace errors or conflict markers in the staged changes. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The checks need the flake's aarch64-linux tools, so the hook only does anything inside the VM; elsewhere it prints a notice and lets the commit through. To run the same checks by hand, use `nix run .#lint`. If the formatter rewrites a file, stage it again and re-commit.
+
 ## Pull request checks
 
 Every pull request into `main` runs the [PR checks workflow](.github/workflows/check.yml):
 
-- **Lint**: `nix fmt`, `nix flake check`, and `yamllint` (rules in `.yamllint`).
+- **Lint**: `nix run .#lint` (the same checks as the pre-commit hook) and `nix flake check`.
 - **Build and boot**: builds the aarch64 Determinate Nix image, boots it under Lima with QEMU, and runs a short smoke test. This only runs when a `.nix` file or `flake.lock` changed.
 
 ## Dependency updates

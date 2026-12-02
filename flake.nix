@@ -40,6 +40,32 @@
           partitionTableType = "efi";
           copyChannel = false;
         };
+
+      lint = pkgs.writeShellApplication {
+        name = "lint";
+        runtimeInputs = [
+          pkgs.actionlint
+          pkgs.git
+          pkgs.nixfmt-tree
+          pkgs.shellcheck
+          pkgs.yamllint
+        ];
+        text = ''
+          cd "$(git rev-parse --show-toplevel)"
+
+          echo "==> whitespace errors and conflict markers in staged changes"
+          git diff --cached --check
+
+          echo "==> nix formatting"
+          treefmt --ci
+
+          echo "==> yamllint"
+          yamllint --strict .
+
+          echo "==> actionlint"
+          actionlint
+        '';
+      };
     in
     {
       nixosModules.lima = ./lima.nix;
@@ -52,10 +78,12 @@
       packages.${system} = {
         nixos-image = mkImage self.nixosConfigurations.nixos;
         nixos-determinate-image = mkImage self.nixosConfigurations.nixos-determinate;
+        inherit lint;
       };
 
       devShells.${system}.default = pkgs.mkShellNoCC {
         packages = [
+          lint
           (pkgs.writeShellApplication {
             name = "apply-nix-config";
             text = ''

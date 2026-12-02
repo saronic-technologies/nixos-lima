@@ -47,17 +47,14 @@ jobs:
       - uses: DeterminateSystems/determinate-nix-action@v3.24.3
       - uses: DeterminateSystems/magic-nix-cache-action@v15
 
-      - name: Check Formatting
-        run: nix fmt -- --ci
+      # Formatting, yamllint and actionlint: the same checks as the pre-commit hook.
+      - name: Lint
+        run: nix run .#lint
 
       # Evaluates every output and fails if flake.lock is out of date with
       # flake.nix.
       - name: Flake Check
         run: nix flake check --no-update-lock-file
-
-      # Uses the yamllint from the flake's pinned nixpkgs; rules are in .yamllint.
-      - name: Lint YAML
-        run: nix run --inputs-from . nixpkgs#yamllint -- --strict .
 
   build:
     needs: changes
