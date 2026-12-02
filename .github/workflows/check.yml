@@ -4,49 +4,50 @@ on:
   pull_request:
     branches:
       - main
-  # The release workflow dispatches this for its lima.yaml PR, because PRs
-  # opened with GITHUB_TOKEN do not trigger pull_request workflows.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A new push to a PR supersedes the checks for the previous one.
+# Keyed on the branch name so that a run dispatched by hand for a branch (the
+# sync workflow does this after pushing to a pull request) supersedes the
+# pull request's run for the previous commit.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.ref }}
+  group: check-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
-  # Decides whether the image needs rebuilding: only when a .nix file,
-  # flake.lock, or this workflow (which defines the build and boot test)
-  # differs from main.
+  # Decides whether the image needs rebuilding and booting: only when a .nix
+  # file, flake.lock, lima.yaml (the template the boot test uses and releases
+  # ship), or this workflow or the boot test action differs from main.
   changes:
     runs-on: ubuntu-latest
     outputs:
-      nix: ${{ steps.filter.outputs.nix }}
+      build_needed: ${{ steps.filter.outputs.build_needed }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
 
-      - id: filter
+      - name: Detect Changes That Need A Build
+        id: filter
         run: |
           CHANGED=$(git diff --name-only origin/main...HEAD)
           echo "Changed files:"
           echo "${CHANGED}"
-          if grep -qE '\.nix$|^flake\.lock$|^\.github/workflows/check\.yml$' <<<"${CHANGED}"; then
-            echo "nix=true" >> "${GITHUB_OUTPUT}"
+          if grep -qE '\.nix$|^flake\.lock$|^lima\.yaml$|^\.github/workflows/check\.yml$|^\.github/actions/' <<<"${CHANGED}"; then
+            echo "build_needed=true" >> "${GITHUB_OUTPUT}"
           else
-            echo "nix=false" >> "${GITHUB_OUTPUT}"
+            echo "build_needed=false" >> "${GITHUB_OUTPUT}"
           fi
 
   # Runs on arm because the flake only has aarch64-linux outputs.
   lint:
     runs-on: ubuntu-26.04-arm
     steps:
-      - uses: actions/checkout@v7
-      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7  # v15
 
       # Formatting, yamllint and actionlint: the same checks as the pre-commit hook.
       - name: Lint
@@ -59,67 +60,31 @@ jobs:
 
   build:
     needs: changes
-    if: needs.changes.outputs.nix == 'true'
+    if: needs.changes.outputs.build_needed == 'true'
     runs-on: ubuntu-26.04-arm
-    timeout-minutes: 120
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
-      # The image is assembled inside a QEMU VM, which Nix only schedules on
-      # builders advertising "kvm". The arm runners have no KVM, so advertise
-      # it anyway; QEMU then falls back to (slow) software emulation.
-      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
+        # The image is assembled inside a QEMU VM, which Nix only schedules on
+        # builders advertising "kvm". The arm runners have no KVM, so advertise
+        # it anyway; QEMU then falls back to software emulation.
         with:
           extra-conf: extra-system-features = kvm
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7  # v15
 
       # Same image the release workflow publishes.
       - name: Build Image
         run: nix build .#packages.aarch64-linux.nixos-determinate-image --print-out-paths
 
-      # Boots the freshly built image with lima.yaml under QEMU. Lima and QEMU
-      # come from the flake's pinned nixpkgs.
-      - name: Boot Image
-        shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
-        env:
-          # The arm runners have no KVM, so emulate a generic CPU.
-          QEMU_SYSTEM_AARCH64: qemu-system-aarch64 -machine virt -cpu max
-        run: |
-          limactl start --tty=false --timeout 30m --vm-type qemu --name ci \
-            --set ".images = [{\"location\": \"${PWD}/result/nixos.qcow2\", \"arch\": \"aarch64\"}]" \
-            lima.yaml
-
-      - name: Smoke Test
-        shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
-        run: |
-          limactl shell --workdir / ci -- bash -exc '
-            systemctl is-active lima-init.service
-            systemctl is-active lima-guestagent.service
-            test -d /run/host-services
-            sudo -n true
-            nix --version
-            git --version
-
-            # CI has no Rosetta share, so its mount and the binfmt
-            # registration that depends on it fail here. Anything else is a bug.
-            systemctl --failed --no-pager
-            UNEXPECTED=$(systemctl --failed --plain --no-legend | cut -d" " -f1 \
-              | grep -vxE "run-rosetta\.mount|systemd-binfmt\.service" || true)
-            if [ -n "$UNEXPECTED" ]; then
-              echo "Unexpected failed units: $UNEXPECTED"
-              exit 1
-            fi
-          '
-
-      - name: Upload Lima Logs
-        if: failure()
-        uses: actions/upload-artifact@v7
+      - name: Boot Test
+        uses: ./.github/actions/boot-test
         with:
-          name: lima-logs
-          path: ~/.lima/ci/*.log
-          if-no-files-found: ignore
+          template: lima.yaml
+          image: result/nixos.qcow2
 
   # The single check to mark as required in branch protection. It passes when
-  # the build was skipped because no Nix files changed.
+  # the build was skipped because nothing that affects the image changed.
   required:
     if: always()
     needs:

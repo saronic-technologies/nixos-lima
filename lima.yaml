@@ -1,13 +1,15 @@
-# See https://github.com/lima-vm/lima/blob/master/templates/default.yaml for all lima options
-
-# To use a locally built image instead, replace the images section below with:
-# images:
-#   - location: "./result/nixos.qcow2"
-#     arch: aarch64
+# Lima template for the NixOS VM.
+#
+# To install, do not use this file from the main branch: there, `images` points
+# at a locally built image (see the README). Use the copy attached to the
+# latest GitHub release, which points at that release's image:
+#
+#   limactl create --name nixos https://github.com/saronic-technologies/nixos-lima/releases/latest/download/lima.yaml
+#
+# See https://github.com/lima-vm/lima/blob/master/templates/default.yaml for all Lima options.
 images:
-  - location: https://github.com/saronic-technologies/nixos-lima/releases/download/v1.2.2/nixos-determinate-v1.2.2-aarch64.qcow2
+  - location: ./result/nixos.qcow2
     arch: aarch64
-    digest: sha512:784d556baebde7a139f94d0cbaff3f2f0110a3793da245b7fe9df475abdcc1f1f03948e7779fb740c19b15f068bf9ff02e70e78bbd574d08b735e0447738bf98
 mounts:
   - location: '~'
     writable: true
