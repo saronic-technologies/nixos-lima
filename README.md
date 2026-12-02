@@ -127,7 +127,7 @@ The checks need the flake's aarch64-linux tools, so the hook only does anything 
 Every pull request into `main` runs the [PR checks workflow](.github/workflows/check.yml):
 
 - **Lint**: `nix run .#lint` (the same checks as the pre-commit hook) and `nix flake check`.
-- **Build and boot**: builds the aarch64 Determinate Nix image, boots it under Lima with QEMU, and runs a short smoke test. This only runs when a `.nix` file or `flake.lock` changed.
+- **Build and boot**: builds the aarch64 Determinate Nix image, boots it under Lima with QEMU, and runs a short smoke test. This only runs when a `.nix` file, `flake.lock`, or the checks workflow itself changed.
 
 ## Dependency updates
 
