@@ -1,7 +1,7 @@
 {
+  config,
   modulesPath,
   pkgs,
-  lib,
   ...
 }:
 {
@@ -32,8 +32,6 @@
     growPartition = true;
     kernelParams = [ "console=tty0" ];
     loader = {
-      # VM images have no persistent EFI variable store; systemd-boot must
-      # install to the removable fallback path (BOOTAA64.EFI / BOOTX64.EFI)
       efi.canTouchEfiVariables = false;
       systemd-boot.enable = true;
     };
@@ -41,7 +39,7 @@
 
   fileSystems = {
     "/boot" = {
-      device = lib.mkForce "/dev/vda1";
+      device = "/dev/disk/by-label/ESP";
       fsType = "vfat";
       options = [
         "discard"
@@ -50,7 +48,7 @@
       ];
     };
     "/" = {
-      device = lib.mkForce "/dev/vda2";
+      device = "/dev/disk/by-label/nixos";
       fsType = "ext4";
       autoResize = true;
       options = [
@@ -59,32 +57,24 @@
         "nodiratime"
       ];
     };
+    # nofail lets the image boot in CI, where there is no Rosetta share.
+    "${config.virtualisation.rosetta.mountPoint}".options = [ "nofail" ];
   };
 
   environment.systemPackages = with pkgs; [
-    vim
-    git
-    htop
-    nix-output-monitor
+    gitMinimal
   ];
 
-  programs.direnv = {
-    enable = true;
-    silent = true;
-  };
-
-  virtualisation.rosetta = lib.mkIf pkgs.stdenv.hostPlatform.isAarch64 {
+  virtualisation.rosetta = {
     enable = true;
     mountTag = "vz-rosetta";
   };
 
-  # virtio-blk reports rotational=1 by default even on SSDs; fix that and
-  # switch to the passthrough scheduler so the NVMe device handles its own queuing.
+  # virtio-blk reports rotational=1 by default even when the host disk is an
+  # SSD; fix that and disable the guest I/O scheduler so queuing is left to the host.
   services.udev.extraRules = ''
     ACTION=="add|change", KERNEL=="vd[a-z]", ATTR{queue/rotational}="0", ATTR{queue/scheduler}="none"
   '';
-
-  system.activationScripts.removeChannels = "rm -rf /root/.nix-defexpr/channels /nix/var/nix/profiles/per-user/root/channels";
 
   system.stateVersion = "26.05";
 }

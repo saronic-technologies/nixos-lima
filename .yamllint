@@ -1,0 +1,9 @@
+extends: default
+
+rules:
+  # Release URLs, digests and shell one-liners are long by nature.
+  line-length: disable
+  document-start: disable
+  # `on:` in workflow files is a key, not a boolean.
+  truthy:
+    check-keys: false

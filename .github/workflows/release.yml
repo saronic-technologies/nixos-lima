@@ -1,96 +1,205 @@
-name: Release
+name: Automatic SemVer Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g. v1.2.3)'
-        required: true
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+# Releases commit to main and move tags; never run two at once.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  # Only the aarch64 image is released: the supported host is Apple Silicon.
   build:
-    strategy:
-      matrix:
-        include:
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-          - arch: x86_64
-            runner: ubuntu-latest
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
 
-      - uses: DeterminateSystems/nix-installer-action@main
-
-      - uses: DeterminateSystems/magic-nix-cache-action@main
-
-      - name: Build image
+      - name: Build Image
         run: |
-          out=$(nix build .#packages.${{ matrix.arch }}-linux.nixos-determinate-image --print-out-paths)
-          filename="nixos-determinate-${{ inputs.version }}-${{ matrix.arch }}.qcow2"
-          cp "${out}/nixos.qcow2" "${filename}"
-          sha512sum "${filename}" > "${filename}.sha512"
+          OUT_PATH=$(nix build .#packages.aarch64-linux.nixos-determinate-image --print-out-paths)
+          OUT_FILE="${OUT_PATH}/nixos.qcow2"
+          cp "${OUT_FILE}" aarch64.qcow2
+          sha512sum "${OUT_FILE}" > aarch64.sha512
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: image-${{ matrix.arch }}
+          name: image-aarch64
           path: |
-            nixos-determinate-${{ inputs.version }}-${{ matrix.arch }}.qcow2
-            nixos-determinate-${{ inputs.version }}-${{ matrix.arch }}.qcow2.sha512
+            aarch64.qcow2
+            aarch64.sha512
 
   release:
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
+      # To dispatch the PR checks for the lima.yaml pull request.
+      actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
-          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 2
 
-      - uses: actions/download-artifact@v4
+      # The image was built from the tagged commit, and the tag is about to be
+      # moved onto main. Refuse unless main is exactly what was built. On a
+      # re-run, main may already be one lima.yaml-only commit ahead.
+      - name: Verify Tag Matches Main
+        run: |
+          MAIN_SHA=$(git rev-parse HEAD)
+          if [ "${MAIN_SHA}" = "${GITHUB_SHA}" ]; then
+            exit 0
+          fi
+          if [ "$(git rev-parse HEAD^)" = "${GITHUB_SHA}" ] \
+            && [ "$(git diff --name-only HEAD^ HEAD)" = "lima.yaml" ]; then
+            echo "main already contains the lima.yaml update for this release"
+            exit 0
+          fi
+          echo "::error::main (${MAIN_SHA}) is not the commit that was built (${GITHUB_SHA}). Tag the tip of main and try again."
+          exit 1
+
+      - uses: actions/download-artifact@v8
         with:
-          merge-multiple: true
+          name: image-aarch64
+
+      - name: Rename Artifact
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mv aarch64.qcow2 "nixos-determinate-${TAG}-aarch64.qcow2"
+
+      # Immutable releases lock the tag and assets on publish, so create a draft
+      # first, move the tag, then publish at the end.
+      - uses: softprops/action-gh-release@v3
+        id: release
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: true
+          files: nixos-determinate-${{ github.ref_name }}-aarch64.qcow2
 
       - name: Update lima.yaml
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          ARCH: aarch64
         run: |
-          TAG="${{ inputs.version }}"
-          REPO="${{ github.repository }}"
-          AARCH64_HASH=$(awk '{print $1}' "nixos-determinate-${TAG}-aarch64.qcow2.sha512")
-          X86_64_HASH=$(awk '{print $1}' "nixos-determinate-${TAG}-x86_64.qcow2.sha512")
-          python3 - "$TAG" "$REPO" "$AARCH64_HASH" "$X86_64_HASH" <<'EOF'
-          import re, sys
-          tag, repo, aarch64_hash, x86_64_hash = sys.argv[1:]
-          base_url = f"https://github.com/{repo}/releases/download/{tag}"
-          with open('lima.yaml') as f:
-              content = f.read()
-          content = re.sub(
-              r'(  - location: )[^\n]*nixos-determinate-[^\n]*-aarch64\.qcow2(\n    arch: aarch64\n    digest: sha512:)[0-9a-f]+',
-              f'\\g<1>{base_url}/nixos-determinate-{tag}-aarch64.qcow2\\g<2>{aarch64_hash}',
-              content
-          )
-          content = re.sub(
-              r'(  - location: )[^\n]*nixos-determinate-[^\n]*-x86_64\.qcow2(\n    arch: x86_64\n    digest: sha512:)[0-9a-f]+',
-              f'\\g<1>{base_url}/nixos-determinate-{tag}-x86_64.qcow2\\g<2>{x86_64_hash}',
-              content
-          )
-          with open('lima.yaml', 'w') as f:
-              f.write(content)
-          EOF
+          HASH=$(awk '{print $1}' "${ARCH}.sha512")
+          export HASH
+          yq -i '
+            (.images[] | select(.arch == strenv(ARCH))) |= (
+              .location = "https://github.com/" + strenv(REPO) + "/releases/download/" + strenv(TAG) + "/nixos-determinate-" + strenv(TAG) + "-" + strenv(ARCH) + ".qcow2" |
+              .digest = "sha512:" + strenv(HASH)
+            )
+          ' lima.yaml
+          yq -e '.images[] | select(.arch == strenv(ARCH)) | select(.digest == "sha512:" + strenv(HASH))' lima.yaml > /dev/null \
+            || { echo "lima.yaml was not updated for ${ARCH}"; exit 1; }
 
-      - name: Commit, tag, and push
+      # main only takes changes through reviewed pull requests, so open one for
+      # lima.yaml, run the PR checks against it, wait for a person to approve
+      # it, and merge it.
+      - name: Merge lima.yaml Pull Request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
+          # On a re-run the update may already be on main
+          if git diff --quiet -- lima.yaml; then
+            echo "lima.yaml is already up to date"
+            exit 0
+          fi
+
+          BRANCH="release/${TAG}"
+          TITLE="chore: update lima.yaml for release ${TAG}"
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add lima.yaml
-          git commit -m "chore: update lima.yaml for ${{ inputs.version }}"
-          git tag "${{ inputs.version }}"
-          git push origin HEAD:main "${{ inputs.version }}"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # On a re-run, keep a branch that already has this exact update so
+          # an existing approval is not dismissed by a new commit
+          if git fetch --depth=1 origin "refs/heads/${BRANCH}" 2> /dev/null \
+            && git diff --quiet FETCH_HEAD -- lima.yaml; then
+            HEAD_SHA=$(git rev-parse FETCH_HEAD)
+          else
+            git switch -c "${BRANCH}"
+            git commit -m "${TITLE}" -- lima.yaml
+            git push --force origin "HEAD:refs/heads/${BRANCH}"
+            HEAD_SHA=$(git rev-parse HEAD)
+          fi
 
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.version }}
-          files: |
-            nixos-determinate-${{ inputs.version }}-aarch64.qcow2
-            nixos-determinate-${{ inputs.version }}-x86_64.qcow2
+          PR_URL=$(gh pr list --head "${BRANCH}" --base main --state open --json url --jq '.[0].url // ""')
+          if [ -z "${PR_URL}" ]; then
+            PR_URL=$(gh pr create --base main --head "${BRANCH}" --title "${TITLE}" \
+              --body "Points \`lima.yaml\` at the ${TAG} images. Opened by the release workflow.")
+          fi
+          echo "Pull request: ${PR_URL}"
+
+          # PRs opened with GITHUB_TOKEN do not trigger workflows, so start the
+          # checks by hand and wait for them.
+          gh workflow run check.yml --ref "${BRANCH}"
+          RUN_ID=""
+          for _ in $(seq 1 30); do
+            RUN_ID=$(gh run list --workflow check.yml --commit "${HEAD_SHA}" --event workflow_dispatch \
+              --json databaseId --jq '.[0].databaseId // ""')
+            [ -n "${RUN_ID}" ] && break
+            sleep 5
+          done
+          if [ -z "${RUN_ID}" ]; then
+            echo "::error::The PR checks did not start for ${BRANCH}"
+            exit 1
+          fi
+          gh run watch "${RUN_ID}" --exit-status --interval 15
+
+          # main requires one approving review, and the bot cannot approve its
+          # own pull request, so wait up to an hour for a person
+          echo "::notice::Waiting for approval of ${PR_URL}"
+          echo "Waiting for approval of ${PR_URL}" >> "${GITHUB_STEP_SUMMARY}"
+          DECISION=""
+          for _ in $(seq 1 120); do
+            DECISION=$(gh pr view "${PR_URL}" --json reviewDecision --jq '.reviewDecision')
+            [ "${DECISION}" = "APPROVED" ] && break
+            sleep 30
+          done
+          if [ "${DECISION}" != "APPROVED" ]; then
+            echo "::error::${PR_URL} was not approved within an hour. Approve it, then re-run the failed job."
+            exit 1
+          fi
+
+          # Merging onto anything but the built commit would put unbuilt code in the release
+          if [ "$(git ls-remote origin refs/heads/main | cut -f1)" != "${GITHUB_SHA}" ]; then
+            echo "::error::main moved during the release. Close ${PR_URL}, delete the tag, and tag the new tip of main."
+            exit 1
+          fi
+          gh pr merge "${PR_URL}" --squash
+          git push origin --delete "${BRANCH}" || true
+
+      # Point the tag at the commit that carries the matching lima.yaml: the
+      # one commit on main directly after the commit that was built.
+      - name: Move Tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          git fetch --depth=20 origin main
+          RELEASE_SHA=$(git rev-list --first-parent --parents FETCH_HEAD \
+            | awk -v built="${GITHUB_SHA}" '$2 == built { print $1; exit }')
+          if [ -z "${RELEASE_SHA}" ] \
+            || [ "$(git diff --name-only "${GITHUB_SHA}" "${RELEASE_SHA}")" != "lima.yaml" ]; then
+            echo "::error::Could not find the lima.yaml commit for ${TAG} on main"
+            exit 1
+          fi
+          git tag -f "${TAG}" "${RELEASE_SHA}"
+          git push origin "+refs/tags/${TAG}:refs/tags/${TAG}"
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: |
+          gh api --method PATCH "repos/${REPO}/releases/${RELEASE_ID}" -F draft=false
