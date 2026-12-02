@@ -63,7 +63,12 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+      # The image is assembled inside a QEMU VM, which Nix only schedules on
+      # builders advertising "kvm". The arm runners have no KVM, so advertise
+      # it anyway; QEMU then falls back to (slow) software emulation.
       - uses: DeterminateSystems/determinate-nix-action@v3.24.3
+        with:
+          extra-conf: extra-system-features = kvm
       - uses: DeterminateSystems/magic-nix-cache-action@v15
 
       # Same image the release workflow publishes.
