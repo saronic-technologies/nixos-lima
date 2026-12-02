@@ -90,14 +90,23 @@ jobs:
       - name: Smoke Test
         shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
         run: |
-          limactl shell --workdir / ci -- bash -euxc '
+          limactl shell --workdir / ci -- bash -exc '
             systemctl is-active lima-init.service
             systemctl is-active lima-guestagent.service
             test -d /run/host-services
             sudo -n true
             nix --version
             git --version
+
+            # CI has no Rosetta share, so its mount and the binfmt
+            # registration that depends on it fail here. Anything else is a bug.
             systemctl --failed --no-pager
+            UNEXPECTED=$(systemctl --failed --plain --no-legend | cut -d" " -f1 \
+              | grep -vxE "run-rosetta\.mount|systemd-binfmt\.service" || true)
+            if [ -n "$UNEXPECTED" ]; then
+              echo "Unexpected failed units: $UNEXPECTED"
+              exit 1
+            fi
           '
 
       - name: Upload Lima Logs
