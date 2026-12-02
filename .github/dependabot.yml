@@ -1,17 +1,14 @@
 version: 2
 
 updates:
-  # Keeps the actions used by the workflows and by the boot test action up to
-  # date. They are pinned by commit SHA; Dependabot updates the SHA and the
-  # version comment after it.
+  # Keeps the actions used by the workflows up to date. They are pinned by
+  # commit SHA; Dependabot updates the SHA and the version comment after it.
   #
   # All bumps are grouped into one monthly pull request. The sync workflow
   # adds the month's flake input updates to it, so the image is built and
   # booted once for everything.
   - package-ecosystem: github-actions
-    directories:
-      - /
-      - /.github/actions/boot-test
+    directory: /
     schedule:
       interval: monthly
     groups:

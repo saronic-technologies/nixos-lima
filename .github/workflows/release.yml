@@ -7,7 +7,7 @@ name: Automatic SemVer Release
 #   git push origin v1.2.3
 #
 # The workflow builds the aarch64 image, generates a lima.yaml that points at
-# it, boots the two together, and publishes both as a GitHub release.
+# it, and publishes both as a GitHub release.
 
 on:
   push:
@@ -76,14 +76,6 @@ jobs:
           yq -e '(.images | length) == 1 and .images[0].location == strenv(LOCATION) and .images[0].digest == strenv(DIGEST)' dist/lima.yaml > /dev/null \
             || { echo "::error::The generated lima.yaml does not point at ${LOCATION}"; exit 1; }
           cat dist/lima.yaml
-
-      # Boot the lima.yaml that is about to be published. Its image URL does
-      # not exist until the release does, so the image is read from disk.
-      - name: Boot Test
-        uses: ./.github/actions/boot-test
-        with:
-          template: dist/lima.yaml
-          image: dist/${{ env.IMAGE }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:

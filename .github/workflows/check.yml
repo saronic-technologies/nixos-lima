@@ -18,8 +18,7 @@ concurrency:
 
 jobs:
   # Decides whether the image needs rebuilding and booting: only when a .nix
-  # file, flake.lock, lima.yaml (the template the boot test uses and releases
-  # ship), or this workflow or the boot test action differs from main.
+  # file, flake.lock, lima.yaml, or this workflow differs from main.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -35,7 +34,7 @@ jobs:
           CHANGED=$(git diff --name-only origin/main...HEAD)
           echo "Changed files:"
           echo "${CHANGED}"
-          if grep -qE '\.nix$|^flake\.lock$|^lima\.yaml$|^\.github/workflows/check\.yml$|^\.github/actions/' <<<"${CHANGED}"; then
+          if grep -qE '\.nix$|^flake\.lock$|^lima\.yaml$|^\.github/workflows/check\.yml$' <<<"${CHANGED}"; then
             echo "build_needed=true" >> "${GITHUB_OUTPUT}"
           else
             echo "build_needed=false" >> "${GITHUB_OUTPUT}"
@@ -77,11 +76,47 @@ jobs:
       - name: Build Image
         run: nix build .#packages.aarch64-linux.nixos-determinate-image --print-out-paths
 
-      - name: Boot Test
-        uses: ./.github/actions/boot-test
+      # Boots the freshly built image with lima.yaml under QEMU. Lima and QEMU
+      # come from the flake's pinned nixpkgs.
+      - name: Boot Image
+        shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
+        env:
+          # The arm runners have no KVM, so emulate a generic CPU.
+          QEMU_SYSTEM_AARCH64: qemu-system-aarch64 -machine virt -cpu max
+        run: |
+          limactl start --tty=false --timeout 5m --vm-type qemu --name ci \
+            --set ".images = [{\"location\": \"${PWD}/result/nixos.qcow2\", \"arch\": \"aarch64\"}]" \
+            lima.yaml
+
+      - name: Smoke Test
+        shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
+        run: |
+          limactl shell --workdir / ci -- bash -exc '
+            systemctl is-active lima-init.service
+            systemctl is-active lima-guestagent.service
+            test -d /run/host-services
+            sudo -n true
+            nix --version
+            git --version
+
+            # CI has no Rosetta share, so its mount and the binfmt
+            # registration that depends on it fail here. Anything else is a bug.
+            systemctl --failed --no-pager
+            UNEXPECTED=$(systemctl --failed --plain --no-legend | cut -d" " -f1 \
+              | grep -vxE "run-rosetta\.mount|systemd-binfmt\.service" || true)
+            if [ -n "$UNEXPECTED" ]; then
+              echo "Unexpected failed units: $UNEXPECTED"
+              exit 1
+            fi
+          '
+
+      - name: Upload Lima Logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          template: lima.yaml
-          image: result/nixos.qcow2
+          name: lima-logs
+          path: ~/.lima/ci/*.log
+          if-no-files-found: ignore
 
   # The single check to mark as required in branch protection. It passes when
   # the build was skipped because nothing that affects the image changed.
