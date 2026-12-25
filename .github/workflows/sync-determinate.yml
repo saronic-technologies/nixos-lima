@@ -50,11 +50,12 @@ jobs:
             echo "::error::Expected one determinate-nix-action version (a '# vX.Y.Z' comment after the pinned SHA) across all workflows, found: ${ACTION_VERSIONS//$'\n'/, }"
             exit 1
           fi
-          FLAKE_VERSION=$(grep -oE 'DeterminateSystems/determinate/[0-9]+\.[0-9]+\.[0-9]+' flake.nix | sed 's#.*/##')
+          FLAKE_PIN=$(grep -oE 'DeterminateSystems/determinate/=?[0-9]+\.[0-9]+\.[0-9]+' flake.nix | sed 's#.*/##')
+          FLAKE_VERSION=${FLAKE_PIN#=}
           echo "determinate: action ${ACTION_VERSIONS}, flake ${FLAKE_VERSION}"
 
           BUMP=false
-          if [ "${ACTION_VERSIONS}" != "${FLAKE_VERSION}" ]; then
+          if [ "=${ACTION_VERSIONS}" != "${FLAKE_PIN}" ]; then
             BUMP=true
           fi
 
@@ -85,7 +86,7 @@ jobs:
           UPDATE_ALL: ${{ steps.plan.outputs.update_all }}
         run: |
           if [ "${BUMP}" = "true" ]; then
-            sed -i -E "s#(DeterminateSystems/determinate/)[0-9]+\.[0-9]+\.[0-9]+#\1${VERSION}#" flake.nix
+            sed -i -E "s#(DeterminateSystems/determinate/)=?[0-9]+\.[0-9]+\.[0-9]+#\1=${VERSION}#" flake.nix
           fi
           if [ "${UPDATE_ALL}" = "true" ]; then
             nix flake update
