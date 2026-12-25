@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-# Keyed on the branch name so that a run dispatched by hand for a branch (the
-# sync workflow does this after pushing to a pull request) supersedes the
-# pull request's run for the previous commit.
 concurrency:
   group: check-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -40,7 +37,6 @@ jobs:
             echo "build_needed=false" >> "${GITHUB_OUTPUT}"
           fi
 
-  # Runs on arm because the flake only has aarch64-linux outputs.
   lint:
     runs-on: ubuntu-26.04-arm
     steps:
@@ -65,9 +61,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
-        # The image is assembled inside a QEMU VM, which Nix only schedules on
-        # builders advertising "kvm". The arm runners have no KVM, so advertise
-        # it anyway; QEMU then falls back to software emulation.
+        # The arm runners have no KVM. Advertise it and let QEMU fall back
+        # to software emulation.
         with:
           extra-conf: extra-system-features = kvm
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7  # v15
@@ -76,8 +71,6 @@ jobs:
       - name: Build Image
         run: nix build .#packages.aarch64-linux.nixos-determinate-image --print-out-paths
 
-      # Boots the freshly built image with lima.yaml under QEMU. Lima and QEMU
-      # come from the flake's pinned nixpkgs.
       - name: Boot Image
         shell: nix shell --inputs-from . nixpkgs#lima --command bash -e {0}
         env:

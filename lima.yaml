@@ -29,5 +29,4 @@ portForwards:
     guestIP: 0.0.0.0
     ignore: true
 containerd:
-  system: false
   user: false

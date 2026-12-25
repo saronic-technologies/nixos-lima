@@ -54,10 +54,9 @@
       options = [
         "discard"
         "noatime"
-        "nodiratime"
       ];
     };
-    # nofail lets the image boot in CI, where there is no Rosetta share.
+    # Allow image to boot when there is no Rosetta share. Used in CI.
     "${config.virtualisation.rosetta.mountPoint}".options = [ "nofail" ];
   };
 
