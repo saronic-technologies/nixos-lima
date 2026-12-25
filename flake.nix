@@ -45,7 +45,7 @@
         name = "lint";
         runtimeInputs = [
           pkgs.actionlint
-          pkgs.git
+          pkgs.gitMinimal
           pkgs.nixfmt-tree
           pkgs.shellcheck
           pkgs.yamllint

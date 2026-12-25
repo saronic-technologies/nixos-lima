@@ -56,10 +56,6 @@ let
       chown -R "$LIMA_CIDATA_UID:$LIMA_CIDATA_GID" "$LIMA_CIDATA_SSHDIR"
       chmod 600 "$LIMA_CIDATA_SSHDIR/authorized_keys"
 
-      mkdir -p /etc/ssh/authorized_keys.d
-      chmod 700 /etc/ssh/authorized_keys.d
-      cp "$LIMA_CIDATA_SSHDIR/authorized_keys" "/etc/ssh/authorized_keys.d/$LIMA_CIDATA_USER"
-
       # Add Lima mounts to /etc/fstab
       sed -i '/#LIMA-START/,/#LIMA-END/d' /etc/fstab
       {

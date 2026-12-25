@@ -17,7 +17,6 @@ on:
 permissions:
   contents: read
 
-# Never run two releases at once.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -33,8 +32,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      # A release becomes the "latest" that every new install pulls, so only
-      # release commits that are on main.
+      # A release becomes "latest", so only release commits that are on main.
       - name: Verify Tag Is On Main
         run: |
           if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
@@ -43,9 +41,8 @@ jobs:
           fi
 
       - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
-        # The image is assembled inside a QEMU VM, which Nix only schedules on
-        # builders advertising "kvm". The arm runners have no KVM, so advertise
-        # it anyway; QEMU then falls back to software emulation.
+        # The arm runners have no KVM. Advertise it and let QEMU fall back
+        # to software emulation.
         with:
           extra-conf: extra-system-features = kvm
       - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7  # v15
