@@ -7,7 +7,7 @@ Nix flake that builds NixOS VM images for [Lima](https://lima-vm.io) on Apple Si
 - `flake.nix` — outputs: `nixosModules.lima`, `nixosConfigurations.{nixos,nixos-determinate}`, image packages, `lint`, dev shell
 - `image.nix` — base NixOS config: boot, filesystems, Nix settings, Rosetta, packages
 - `lima.nix` — `services.lima` module: `lima-init` (user, SSH keys, mounts, and provisioning from Lima cidata) and `lima-guestagent` systemd services
-- `lima.yaml` — Lima template; in the repo it points at the local `./result/nixos.qcow2`, and the release workflow generates a copy pointing at the release image
+- `lima.yaml` — Lima template; in the repo it points at `./nixos.qcow2`, a locally built image copied out of `result/`, and the release workflow generates a copy pointing at the release image
 - `.github/workflows/` — CI (see below)
 - `.githooks/pre-commit` — runs `nix run .#lint`; enable with `git config core.hooksPath .githooks`
 
