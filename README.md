@@ -74,14 +74,14 @@ limactl restart nixos
 
 ### Build a new image
 
-Building requires an aarch64 Linux host or builder. The running VM can build images itself.
+Building requires an aarch64 Linux host or builder. The running VM can build images itself: use a checkout under your Mac home directory, which is shared with the VM, so the Mac can reach the image afterwards.
 
 ```bash
 nix build .#packages.aarch64-linux.nixos-determinate-image   # with Determinate Nix
 nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
 ```
 
-The image is written to `./result/nixos.qcow2`. When built in the VM, `result` is a link into the VM's Nix store, which the Mac cannot read, so copy the image into the repo directory:
+The image is written to `./result/nixos.qcow2`, but `result` is a link into the VM's Nix store, which the Mac cannot read. Copy the image into the repo directory:
 
 ```bash
 cp -fL result/nixos.qcow2 nixos.qcow2
