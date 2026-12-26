@@ -66,7 +66,7 @@ nix develop --command apply-nix-config --determinate  # with Determinate Nix (re
 nix develop --command apply-nix-config                # with upstream Nix
 ```
 
-Then restart the VM from the Mac to re-run `lima-init` and restore the shared mounts:
+Then restart the VM from the Mac to restore the shared mounts:
 
 ```bash
 limactl restart nixos
