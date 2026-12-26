@@ -82,7 +82,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Build a new image
 
-These steps build the image inside the running VM, then replace that VM with one created from the new image. Steps 1 to 4 run in the VM and step 5 runs on the host.
+These steps build the image inside the running VM, then create a VM from the new image. Steps 1 to 4 run in the VM and step 5 runs on the host.
 
 1. Clone this repository, as in step 1 above.
 2. Edit the Nix files, and `lima.yaml` if you want different VM settings.
@@ -102,12 +102,12 @@ These steps build the image inside the running VM, then replace that VM with one
 
    Keep the two files together: `lima.yaml` points at `./nixos.qcow2`.
 
-5. On the host, recreate the VM from that directory:
+5. On the host, create a VM from that directory:
 
    ```bash
    cd ~/nixos-image
-   limactl delete --force nixos
+   limactl delete --force nixos  # optional: only to reuse the name
    limactl start --name nixos lima.yaml
    ```
 
-   Deleting the VM discards everything stored only inside it, including a checkout cloned there. Push or copy out anything you want to keep first.
+   Deleting the existing VM is optional. To keep it, skip the `delete` and give the new VM a different name, such as `--name nixos-new`. If you do delete it, everything stored only inside it is discarded, including a checkout cloned there, so push or copy out anything you want to keep first.
