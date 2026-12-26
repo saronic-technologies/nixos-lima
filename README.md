@@ -38,7 +38,7 @@ Requires an Apple Silicon Mac.
    limactl shell nixos
    ```
 
-The released image runs [Determinate Nix](https://determinate.systems/nix). Your Mac home directory is mounted writable in the VM at the same path.
+The released image runs [Determinate Nix](https://determinate.systems/nix). Your home directory on the Mac host is mounted writable in the VM at the same path.
 
 ## Customizing the VM
 
@@ -74,7 +74,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
    nix develop --command apply-nix-config                # with upstream Nix
    ```
 
-4. Restart the VM from the Mac to restore the shared mounts:
+4. On the host, restart the VM to restore the shared mounts:
 
    ```bash
    limactl restart nixos
@@ -82,7 +82,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Build a new image
 
-These steps build the image inside the running VM, then replace that VM with one created from the new image. Steps 1 to 4 run in the VM and step 5 runs on the Mac.
+These steps build the image inside the running VM, then replace that VM with one created from the new image. Steps 1 to 4 run in the VM and step 5 runs on the host.
 
 1. Clone this repository, as in step 1 above.
 2. Edit the Nix files, and `lima.yaml` if you want different VM settings.
@@ -93,7 +93,7 @@ These steps build the image inside the running VM, then replace that VM with one
    nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
    ```
 
-4. Copy the image and `lima.yaml` to the Mac. The image is written to `./result/nixos.qcow2`, but `result` is a link into the VM's Nix store, which the Mac cannot read. Copy both files into one directory the Mac can reach, such as a directory under your Mac home directory, which is mounted in the VM at the same path:
+4. Copy the image and `lima.yaml` to the host. The image is written to `./result/nixos.qcow2`, but `result` is a link into the VM's Nix store, which the host cannot read. Copy both files into one directory the host can reach, such as a directory under your host home directory, which is mounted in the VM at the same path:
 
    ```bash
    mkdir -p /Users/<you>/nixos-image
@@ -102,7 +102,7 @@ These steps build the image inside the running VM, then replace that VM with one
 
    Keep the two files together: `lima.yaml` points at `./nixos.qcow2`.
 
-5. On the Mac, recreate the VM from that directory:
+5. On the host, recreate the VM from that directory:
 
    ```bash
    cd ~/nixos-image
