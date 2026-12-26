@@ -1,40 +1,46 @@
 # nixos-lima
 
-A Nix flake that builds NixOS VM images for [Lima](https://lima-vm.io) and provides a NixOS module for Lima boot-time support. The module configures the VM at first boot using Lima userdata and runs `lima-guestagent` as a systemd service.
-
-## Requirements
-
-This VM is specifically configured for Apple Silicon Macs.
+A Nix flake that builds NixOS VM images for [Lima](https://lima-vm.io) on Apple Silicon Macs, plus a NixOS module for Lima support. On every boot the module sets up the VM from Lima's userdata (user, SSH keys, host mounts) and runs `lima-guestagent` as a systemd service.
 
 ## Installation
 
-1. Install Lima (via Homebrew, Nix, or the [Lima docs](https://lima-vm.io/docs/installation/))
+Requires an Apple Silicon Mac.
+
+1. Install Lima with Homebrew or Nix (see the [Lima docs](https://lima-vm.io/docs/installation/) for other options):
+
+   ```bash
+   brew install lima                 # Homebrew
+   nix profile install nixpkgs#lima  # Nix
+   ```
+
 2. Install Rosetta 2, which the VM uses to run x86_64 Linux binaries:
 
-```bash
-softwareupdate --install-rosetta --agree-to-license
-```
+   ```bash
+   softwareupdate --install-rosetta --agree-to-license
+   ```
 
-3. Start the VM:
+3. Create and start the VM:
 
-```bash
-limactl create --name nixos https://github.com/saronic-technologies/nixos-lima/releases/latest/download/lima.yaml
-limactl start nixos
-```
+   ```bash
+   limactl create --name nixos https://github.com/saronic-technologies/nixos-lima/releases/latest/download/lima.yaml
+   limactl start nixos
+   ```
 
-`limactl create` opens an editor to review and customize the config before the VM is created. The defaults are 4 CPUs, 8GiB of memory and a 128GiB disk; you can override them inline:
+   `limactl create` lets you review and edit the config before the VM is created. The defaults are 4 CPUs, 8GiB of memory and a 128GiB disk; you can override them inline:
 
-```bash
-limactl create --name nixos --cpus 8 --memory 16 --disk 256 https://github.com/saronic-technologies/nixos-lima/releases/latest/download/lima.yaml
-```
+   ```bash
+   limactl create --name nixos --cpus 8 --memory 16 --disk 256 https://github.com/saronic-technologies/nixos-lima/releases/latest/download/lima.yaml
+   ```
 
 4. Open a shell in the VM:
 
-```bash
-limactl shell nixos
-```
+   ```bash
+   limactl shell nixos
+   ```
 
-## Modifying the Config
+The released image runs [Determinate Nix](https://determinate.systems/nix). Your Mac home directory is mounted writable in the VM at the same path.
+
+## Customizing the VM
 
 Three files control the VM:
 
@@ -42,27 +48,25 @@ Three files control the VM:
 - **`lima.nix`** — Lima module: user creation, SSH keys, mounts, and `lima-guestagent`
 - **`lima.yaml`** — Lima VM settings: CPU, memory, disk size, host mounts, port forwarding. In the repository it points at a locally built image; each release publishes a copy that points at that release's image
 
-If you already have a running VM, use `nixos-rebuild` to apply changes — no need to rebuild the image. Build a new image when you need a fresh VM from scratch or want to distribute an updated image.
-
-## Rebuilding
+To change a VM you already have, apply the config to it. Build a new image only when you want a fresh VM from scratch or an image to distribute.
 
 ### Apply config changes to a running VM
 
-Changes are applied with `nixos-rebuild`, run from inside the VM with the repo directory accessible. Pick the configuration that matches your VM:
+Clone this repository somewhere under your Mac home directory, then run `nixos-rebuild` from that directory inside the VM. Pick the configuration that matches your VM; a VM installed from a release uses `nixos-determinate`:
 
 ```bash
+sudo nixos-rebuild switch --flake .#nixos-determinate  # Determinate Nix config (released image)
 sudo nixos-rebuild switch --flake .#nixos              # standard NixOS config
-sudo nixos-rebuild switch --flake .#nixos-determinate  # Determinate Nix config
 ```
 
-The default dev shell also provides `apply-nix-config`, a small helper that runs the same `nixos-rebuild` commands for you. Use whichever you prefer:
+The dev shell provides `apply-nix-config`, a helper that runs the same commands:
 
 ```bash
+nix develop --command apply-nix-config --determinate  # Determinate Nix config (released image)
 nix develop --command apply-nix-config                # standard NixOS config
-nix develop --command apply-nix-config --determinate  # Determinate Nix config
 ```
 
-Restart the VM after rebuilding to re-run `lima-init` and restore shared mounts:
+Then restart the VM from the Mac to re-run `lima-init` and restore the shared mounts:
 
 ```bash
 limactl restart nixos
@@ -70,16 +74,22 @@ limactl restart nixos
 
 ### Build a new image
 
-Building requires a Linux host or builder. The running VM itself can build images if the repo is mounted from the host.
+Building requires an aarch64 Linux host or builder. The running VM can build images itself.
 
 ```bash
-nix build .#packages.aarch64-linux.nixos-image               # standard image
 nix build .#packages.aarch64-linux.nixos-determinate-image   # Determinate Nix image
+nix build .#packages.aarch64-linux.nixos-image               # standard image
 ```
 
-The image is written to `./result/nixos.qcow2`. To print its sha512 hash, run `sha512sum result/nixos.qcow2`. The `lima.yaml` in the repository already points at `./result/nixos.qcow2`, so to use a locally built image, recreate the VM from the repo directory:
+The image is written to `./result/nixos.qcow2`. When built in the VM, `result` is a link into the VM's Nix store, which the Mac cannot read, so copy the image into the repo directory:
 
 ```bash
-limactl delete nixos
+cp -fL result/nixos.qcow2 nixos.qcow2
+```
+
+The `lima.yaml` in the repository points at `./nixos.qcow2`. To use the new image, recreate the VM from the repo directory on the Mac:
+
+```bash
+limactl delete --force nixos
 limactl start --name nixos lima.yaml
 ```
