@@ -82,22 +82,32 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Build a new image
 
-Building requires an aarch64 Linux host or builder. The running VM can build images itself: use a checkout under your Mac home directory, which is shared with the VM, so the Mac can reach the image afterwards.
+Building requires an aarch64 Linux host or builder; the running VM works.
 
-```bash
-nix build .#packages.aarch64-linux.nixos-determinate-image   # with Determinate Nix
-nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
-```
+1. Clone this repository, as in step 1 above.
+2. Edit the Nix files, and `lima.yaml` if you want different VM settings.
+3. Build the image:
 
-The image is written to `./result/nixos.qcow2`, but `result` is a link into the VM's Nix store, which the Mac cannot read. Copy the image into the repo directory:
+   ```bash
+   nix build .#packages.aarch64-linux.nixos-determinate-image   # with Determinate Nix
+   nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
+   ```
 
-```bash
-cp -fL result/nixos.qcow2 nixos.qcow2
-```
+4. Copy the image and `lima.yaml` to the Mac. The image is written to `./result/nixos.qcow2`, but `result` is a link into the Nix store of the machine that built it, which the Mac cannot read. Copy both files into one directory the Mac can reach, such as a directory under your Mac home directory, which is mounted in the VM at the same path:
 
-The `lima.yaml` in the repository points at `./nixos.qcow2`. To use the new image, recreate the VM from the repo directory on the Mac:
+   ```bash
+   mkdir -p /Users/<you>/nixos-image
+   cp -fL result/nixos.qcow2 lima.yaml /Users/<you>/nixos-image/
+   ```
 
-```bash
-limactl delete --force nixos
-limactl start --name nixos lima.yaml
-```
+   Keep the two files together: `lima.yaml` points at `./nixos.qcow2`.
+
+5. On the Mac, recreate the VM from that directory:
+
+   ```bash
+   cd ~/nixos-image
+   limactl delete --force nixos
+   limactl start --name nixos lima.yaml
+   ```
+
+   Deleting the VM discards everything stored only inside it, including a checkout cloned there. Push or copy out anything you want to keep first.
