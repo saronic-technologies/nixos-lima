@@ -55,15 +55,15 @@ To change a VM you already have, apply the config to it. Build a new image only 
 Run `nixos-rebuild` inside the VM from a checkout of this repository:
 
 ```bash
-sudo nixos-rebuild switch --flake .#nixos-determinate  # Determinate Nix config (released image)
-sudo nixos-rebuild switch --flake .#nixos              # standard NixOS config
+sudo nixos-rebuild switch --flake .#nixos-determinate  # with Determinate Nix (released image)
+sudo nixos-rebuild switch --flake .#nixos              # with upstream Nix
 ```
 
 The dev shell provides `apply-nix-config`, a helper that runs the same commands:
 
 ```bash
-nix develop --command apply-nix-config --determinate  # Determinate Nix config (released image)
-nix develop --command apply-nix-config                # standard NixOS config
+nix develop --command apply-nix-config --determinate  # with Determinate Nix (released image)
+nix develop --command apply-nix-config                # with upstream Nix
 ```
 
 Then restart the VM from the Mac to re-run `lima-init` and restore the shared mounts:
@@ -77,8 +77,8 @@ limactl restart nixos
 Building requires an aarch64 Linux host or builder. The running VM can build images itself.
 
 ```bash
-nix build .#packages.aarch64-linux.nixos-determinate-image   # Determinate Nix image
-nix build .#packages.aarch64-linux.nixos-image               # standard image
+nix build .#packages.aarch64-linux.nixos-determinate-image   # with Determinate Nix
+nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
 ```
 
 The image is written to `./result/nixos.qcow2`. When built in the VM, `result` is a link into the VM's Nix store, which the Mac cannot read, so copy the image into the repo directory:
