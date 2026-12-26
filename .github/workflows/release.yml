@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
 
-      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
+      - uses: DeterminateSystems/determinate-nix-action@d7938fe2aac02e4b32c5bbe01c7d508b2479ecdb  # v3.26.0
         # The arm runners have no KVM. Advertise it and let QEMU fall back
         # to software emulation.
         with:
