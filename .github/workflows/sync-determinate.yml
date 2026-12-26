@@ -106,6 +106,7 @@ jobs:
           git commit -m "${MESSAGE}" -- flake.nix flake.lock
           git push origin "HEAD:refs/heads/${BRANCH}"
 
-          # Commits pushed with GITHUB_TOKEN do not trigger workflows, so start
-          # the checks for the new commit by hand.
+          # Commits pushed with GITHUB_TOKEN do not start the PR checks on
+          # their own: the runs they create sit waiting for approval. Start
+          # the checks for the new commit by hand instead.
           gh workflow run check.yml --ref "${BRANCH}"
