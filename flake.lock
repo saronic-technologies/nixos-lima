@@ -205,16 +205,16 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1795370043,
-        "narHash": "sha256-s/0jq8usZtLVOolYBwmyUmd3JsfAu7w3FU+a0dgMqSY=",
-        "rev": "0dc498bfe49baeb18b0f9891e800b53bb2603193",
-        "revCount": 1019370,
+        "lastModified": 1797089183,
+        "narHash": "sha256-8pBgmprtVWV3hA7J31K7NwHl9W8G9B27mjrBEAHa/yM=",
+        "rev": "ff8c1669a92f2e940794464130164ea73ed8c9a6",
+        "revCount": 1131858,
         "type": "tarball",
-        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/nixpkgs-26.05-chilled/0.1.1019370%2Brev-0dc498bfe49baeb18b0f9891e800b53bb2603193/01a2301e-e4b9-7e73-a1d3-edef507a3e1c/source.tar.gz"
+        "url": "https://api.flakehub.com/f/pinned/DeterminateSystems/nixpkgs-26.11-chilled/0.1.1131858%2Brev-ff8c1669a92f2e940794464130164ea73ed8c9a6/01a29c3d-c4b3-7b60-ac2e-b722f8f0380f/source.tar.gz"
       },
       "original": {
         "type": "tarball",
-        "url": "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.05-chilled/0.1.%2A"
+        "url": "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.11-chilled/0.1.%2A"
       }
     },
     "root": {

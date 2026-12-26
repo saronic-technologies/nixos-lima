@@ -73,7 +73,7 @@ jobs:
             echo "update_all=${UPDATE_ALL}"
           } >> "${GITHUB_OUTPUT}"
 
-      - uses: DeterminateSystems/determinate-nix-action@4b040423529d49b1a19ba918742e0aa9aa95031a  # v3.24.3
+      - uses: DeterminateSystems/determinate-nix-action@d7938fe2aac02e4b32c5bbe01c7d508b2479ecdb  # v3.26.0
         if: steps.plan.outputs.bump == 'true' || steps.plan.outputs.update_all == 'true'
 
       - name: Update Flake

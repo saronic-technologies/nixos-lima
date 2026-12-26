@@ -1,6 +1,6 @@
 {
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.05-chilled/0.1.*";
+    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-26.11-chilled/0.1.*";
     determinate = {
       url = "https://flakehub.com/f/DeterminateSystems/determinate/=3.24.3";
       inputs.nixpkgs.follows = "nixpkgs";
