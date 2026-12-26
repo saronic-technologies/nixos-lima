@@ -110,4 +110,4 @@ These steps build the image inside the running VM, then create a VM from the new
    limactl start --name nixos lima.yaml
    ```
 
-   Deleting the existing VM is optional. To keep it, skip the `delete` and give the new VM a different name, such as `--name nixos-new`. If you do delete it, everything stored only inside it is discarded, including a checkout cloned there, so push or copy out anything you want to keep first.
+   Deleting the existing VM is optional. To keep it, skip the `delete` and give the new VM a different name, such as `--name nixos-new`. If you do delete it, everything not on a path mounted from the host is discarded, including a checkout cloned inside the VM, so push or copy out anything you want to keep first.
