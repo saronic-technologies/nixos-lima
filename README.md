@@ -52,7 +52,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Apply config changes to a running VM
 
-Run `nixos-rebuild` inside the VM from a checkout of this repository. Pick the configuration that matches your VM; a VM installed from a release uses `nixos-determinate`:
+Run `nixos-rebuild` inside the VM from a checkout of this repository:
 
 ```bash
 sudo nixos-rebuild switch --flake .#nixos-determinate  # Determinate Nix config (released image)
