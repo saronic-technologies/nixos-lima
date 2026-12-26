@@ -82,7 +82,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Build a new image
 
-Building requires an aarch64 Linux host or builder; the running VM works.
+These steps build the image inside the running VM, then replace that VM with one created from the new image. Steps 1 to 4 run in the VM and step 5 runs on the Mac.
 
 1. Clone this repository, as in step 1 above.
 2. Edit the Nix files, and `lima.yaml` if you want different VM settings.
@@ -93,7 +93,7 @@ Building requires an aarch64 Linux host or builder; the running VM works.
    nix build .#packages.aarch64-linux.nixos-image               # with upstream Nix
    ```
 
-4. Copy the image and `lima.yaml` to the Mac. The image is written to `./result/nixos.qcow2`, but `result` is a link into the Nix store of the machine that built it, which the Mac cannot read. Copy both files into one directory the Mac can reach, such as a directory under your Mac home directory, which is mounted in the VM at the same path:
+4. Copy the image and `lima.yaml` to the Mac. The image is written to `./result/nixos.qcow2`, but `result` is a link into the VM's Nix store, which the Mac cannot read. Copy both files into one directory the Mac can reach, such as a directory under your Mac home directory, which is mounted in the VM at the same path:
 
    ```bash
    mkdir -p /Users/<you>/nixos-image
