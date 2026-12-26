@@ -52,25 +52,33 @@ To change a VM you already have, apply the config to it. Build a new image only 
 
 ### Apply config changes to a running VM
 
-Run `nixos-rebuild` inside the VM from a checkout of this repository:
+1. Clone this repository inside the VM:
 
-```bash
-sudo nixos-rebuild switch --flake .#nixos-determinate  # with Determinate Nix (released image)
-sudo nixos-rebuild switch --flake .#nixos              # with upstream Nix
-```
+   ```bash
+   git clone https://github.com/saronic-technologies/nixos-lima.git
+   cd nixos-lima
+   ```
 
-The dev shell provides `apply-nix-config`, a helper that runs the same commands:
+2. Edit the Nix files. For example, add packages to `environment.systemPackages` in `image.nix`.
+3. Apply the config with `nixos-rebuild`:
 
-```bash
-nix develop --command apply-nix-config --determinate  # with Determinate Nix (released image)
-nix develop --command apply-nix-config                # with upstream Nix
-```
+   ```bash
+   sudo nixos-rebuild switch --flake .#nixos-determinate  # with Determinate Nix (released image)
+   sudo nixos-rebuild switch --flake .#nixos              # with upstream Nix
+   ```
 
-Then restart the VM from the Mac to restore the shared mounts:
+   The dev shell provides `apply-nix-config`, a helper that runs the same commands:
 
-```bash
-limactl restart nixos
-```
+   ```bash
+   nix develop --command apply-nix-config --determinate  # with Determinate Nix (released image)
+   nix develop --command apply-nix-config                # with upstream Nix
+   ```
+
+4. Restart the VM from the Mac to restore the shared mounts:
+
+   ```bash
+   limactl restart nixos
+   ```
 
 ### Build a new image
 
