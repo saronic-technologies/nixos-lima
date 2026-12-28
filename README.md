@@ -63,8 +63,8 @@ To change a VM you already have, apply the config to it. Build a new image only 
 3. Apply the config with `nixos-rebuild`:
 
    ```bash
-   sudo nixos-rebuild switch --flake .#nixos-determinate  # with Determinate Nix (released image)
-   sudo nixos-rebuild switch --flake .#nixos              # with upstream Nix
+   sudo nixos-rebuild boot --flake .#nixos-determinate  # with Determinate Nix (released image)
+   sudo nixos-rebuild boot --flake .#nixos              # with upstream Nix
    ```
 
    The dev shell provides `apply-nix-config`, a helper that runs the same commands:
@@ -74,7 +74,7 @@ To change a VM you already have, apply the config to it. Build a new image only 
    nix develop --command apply-nix-config                # with upstream Nix
    ```
 
-4. On the host, restart the VM to restore the shared mounts:
+4. On the host, restart the VM to start using the new config:
 
    ```bash
    limactl restart nixos
