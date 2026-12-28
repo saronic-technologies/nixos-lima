@@ -74,8 +74,6 @@ To change a VM you already have, apply the config to it. Build a new image only 
    nix develop --command apply-nix-config                # with upstream Nix
    ```
 
-   `boot` installs the config without changing the running VM. Avoid `switch`: it unmounts the directories shared from the host, and fails when this repository is on one of them.
-
 4. On the host, restart the VM to start using the new config:
 
    ```bash
