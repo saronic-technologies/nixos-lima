@@ -21,7 +21,7 @@ nix fmt                                                     # format Nix files
 nix flake check --no-update-lock-file                       # evaluate all outputs
 nix build .#packages.aarch64-linux.nixos-image              # standard image -> result/nixos.qcow2
 nix build .#packages.aarch64-linux.nixos-determinate-image  # Determinate Nix image (the one CI builds and releases)
-nix develop --command apply-nix-config [--determinate]      # nixos-rebuild switch on the running VM
+nix develop --command apply-nix-config [--determinate]      # nixos-rebuild boot; active after `limactl restart`
 ```
 
 ## CI

@@ -104,7 +104,15 @@
                 esac
               done
 
-              sudo nixos-rebuild switch --flake ".#''${variant}"
+              # `boot`, not `switch`: a switch unmounts the directories Lima shares
+              # from the host, which fails when the flake is on one of them, and the
+              # VM has to be restarted to get them back either way.
+              sudo nixos-rebuild boot --flake ".#''${variant}"
+
+              vm_name=$(sudo sed -n 's/^LIMA_CIDATA_NAME=//p' /mnt/lima-cidata/lima.env 2>/dev/null | tr -d '"\r')
+              printf '\n%s\n\n  %s\n' \
+                'The configuration takes effect when the VM restarts. On the host, run:' \
+                "limactl restart ''${vm_name:-<vm-name>}"
             '';
           })
         ];
