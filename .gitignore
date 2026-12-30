@@ -1,3 +1,7 @@
 # Ignore build artifacts
 result*
 *.qcow2
+
+## Ignore direnv
+.envrc
+.direnv
